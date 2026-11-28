@@ -10,6 +10,7 @@ import { announceChange } from '../components/Layout'
 import { FactCard, WeatherChip, factHasContent, type PinFn } from '../components/facts'
 import { Timeline } from '../components/Timeline'
 import { DictateButton, useAI } from '../components/ai'
+import { useDayChanged } from '../lib/live'
 
 const ORDER: SourceName[] = ['travel', 'immich', 'dawarich', 'maloja', 'podcasts', 'pinepods', 'audiobookshelf', 'jellystat', 'jellyseerr', 'habits', 'health', 'still', 'home', 'renewals', 'wealth', 'pets', 'parcels', 'sign', 'places', 'voice', 'wallet', 'fitness', 'nutrition', 'blog', 'chat', 'forms', 'crm', 'league', 'tables', 'rentals', 'trails', 'booking', 'horoscope', 'nextcloud', 'tasks', 'birthdays', 'projects', 'forgejo', 'firefly', 'split', 'invoicing', 'puzzlecraft', 'capsule', 'math', 'karaoke', 'printfarm', 'cameras', 'gamebuilder', 'sky', 'documents', 'bookshelf', 'kitchen', 'inventory', 'garage']
 
@@ -26,6 +27,11 @@ export default function Day() {
   const { data, setData, error, loading, reload } = useAsync(() => api.get<DayPage>(`${V1}/days/${date}`), [date])
   const [refreshing, setRefreshing] = useState(false)
   const [confirmDel, setConfirmDel] = useState(false)
+  // something happened in one of the apps on this day: show it, quietly, in place
+  useDayChanged(c => {
+    if (c.date && c.date !== date) return
+    api.get<DayPage>(`${V1}/days/${date}`).then(d => setData(cur => (cur && cur.date !== d.date ? cur : d))).catch(() => {})
+  })
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement

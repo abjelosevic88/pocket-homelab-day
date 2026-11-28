@@ -59,6 +59,8 @@ type Server struct {
 	modesMu  sync.Mutex  // one connection-mode report at a time
 
 	discovery discoveryCache // who offers their day, per person (discovered.go)
+
+	live liveState // changes in the other apps, as they happen (live.go)
 }
 
 type resolvedURL struct {
@@ -119,9 +121,11 @@ func (s *Server) Bootstrap(ctx context.Context) error {
 		}
 	}
 	_ = s.store.PurgeSessions(ctx)
+	s.live.done = ctx.Done()
 	go s.janitor(ctx)
 	if s.core.Configured() {
 		go s.coreLoop(ctx)
+		go s.liveLoop(ctx)
 	}
 	return nil
 }
@@ -240,8 +244,8 @@ func (s *Server) Router() http.Handler {
 	r.Use(middleware.RequestID)
 	r.Use(s.logging)
 	r.Use(middleware.Recoverer)
-	r.Use(middleware.Compress(5))
-	r.Use(middleware.Timeout(180 * time.Second))
+	r.Use(exceptLive(middleware.Compress(5)))
+	r.Use(exceptLive(middleware.Timeout(180 * time.Second)))
 
 	r.Get("/pocket-ask.js", s.core.AskWidget("day"))
 	r.Get("/healthz", s.handleHealth)
@@ -269,6 +273,7 @@ func (s *Server) Router() http.Handler {
 			r.Get("/home", s.handleHome)
 			r.Get("/meta", s.handleMeta)
 			r.Get("/search", s.handleSearch)
+			r.Get(strings.TrimPrefix(livePath, "/api/v1"), s.handleLive)
 
 			r.Get("/today", s.handleToday)
 			r.Get("/days/{date}", s.handleDay)
@@ -489,7 +494,9 @@ func (s *Server) registerWithCore(ctx context.Context) error {
 		// Read the person's own data in the other Pocket apps (see siblings.go).
 		// …and, with one rule, every app that can say what happened on a day
 		// (discovered.go): a new app becomes a source without a change here.
-		Uses: append(append(pocketUses(), core.UseEvery(core.ScopeDay, everyDayReason)), core.InferenceUse()),
+		// With one more, the apps' events (live.go): the journal is pulled again
+		// as soon as something happens instead of every 30 minutes.
+		Uses: append(append(pocketUses(), core.UseEvery(core.ScopeDay, everyDayReason), core.UseEvery("events:read", liveReason)), core.InferenceUse()),
 		// Reach the person's third-party services through Core (see services.go).
 		Services: serviceUses(),
 		// Pocket Move: the journal out and in (links.go); Register adds move:export / move:import.
@@ -544,7 +551,7 @@ func (s *Server) resolveSiblingFull(ctx context.Context, slug string) (string, s
 }
 
 func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, http.StatusOK, map[string]any{"core_outbox": s.coreOutboxHealth(r.Context()), "status": "ok", "version": Version, "uptime": time.Since(s.started).Round(time.Second).String()})
+	writeJSON(w, http.StatusOK, map[string]any{"core_outbox": s.coreOutboxHealth(r.Context()), "live_events": s.liveStatus(), "status": "ok", "version": Version, "uptime": time.Since(s.started).Round(time.Second).String()})
 }
 
 func (s *Server) handleReady(w http.ResponseWriter, r *http.Request) {

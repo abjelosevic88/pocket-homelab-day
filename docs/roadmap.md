@@ -2,7 +2,6 @@
 
 Roughly in the order they itch:
 
-- **Pocket events webhook** — let sibling apps push "something happened" instead of being polled every 30 minutes.
 - **HealthKit through the Pocket Homelab app** — steps, sleep and workouts as a source.
 - **A route map** on the day from Dawarich points, with the photos placed on it.
 - **Nextcloud calendar** — the day's events from CalDAV.

@@ -889,6 +889,9 @@ function About() {
     ['Database', <span key="db"><code>{String(data.db_path)}</code> · {fmtBytes(Number(data.db_bytes))}</span>],
     ['Rows', `${counts.facts ?? 0} facts${data.first_fact_day ? ` since ${String(data.first_fact_day)}` : ''} · ${counts.users ?? 0} users`],
   ]
+  const live = (data.core as { live?: string } | undefined)?.live
+  if (live === 'connected') rows.push(['Updates', 'At once, as things happen in your apps'])
+  if (live === 'waiting') rows.push(['Updates', 'Every 30 minutes (Pocket Core is not sending changes right now)'])
   return (
     <div className="stack loose">
       <div className="set-about-hero">

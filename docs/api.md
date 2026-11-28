@@ -72,6 +72,8 @@ Needs an OpenAI key (Settings → AI) or Pocket AI; otherwise these return 400. 
 *Dictate Text* → *Get Contents of URL* `POST /api/v1/ai/asks` with `{"question": [Dictated Text]}` → *Get Dictionary Value* `answer` → *Speak Text*.
 
 ## Data & health
+`GET /live` — Server-Sent Events for the signed-in person's open tabs: `event: hello` on connect, then `event: day` with `{"date": "YYYY-MM-DD", "sources": ["habits"]}` when one of their days was pulled again after a change in another app and now reads differently (the tab then asks for the day again), and a ping every 25 s. At most 20 per person.
+
 `GET /backup` (SQLite copy of the whole box, admin only) · `GET /export.json` (`?nofacts=1`) · `GET /export.md` · `POST /import` (merge) · `GET /dashboard` · `GET /home` · `GET /meta` · `/healthz` · `/readyz` · `/metrics` (outside `/api/v1`).
 
 ### Homepage widget

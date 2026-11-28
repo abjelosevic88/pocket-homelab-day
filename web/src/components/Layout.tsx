@@ -9,6 +9,7 @@ import { Sidebar } from './Sidebar'
 import { CommandPalette, type PaletteCommand } from './CommandPalette'
 import { Avatar, type MenuItem, MenuButton, modalOpen, useIsMobile, useMediaQuery } from './ui'
 import { AskButton } from './AskButton'
+import { startLive } from '../lib/live'
 
 const SIDEBAR_KEY = 'pd-sidebar'
 /** Where Settings goes back to. */
@@ -42,6 +43,7 @@ export default function Layout() {
   const closeDrawer = () => { if (drawer) setSidebarOpen(false) }
   useEffect(() => { document.querySelector('.content')?.scrollTo({ top: 0 }) }, [loc.pathname])
   useEffect(() => { sessionStorage.setItem(LAST_PAGE_KEY, loc.pathname + loc.search) }, [loc.pathname, loc.search])
+  useEffect(() => startLive(), []) // changes in the other apps, as they happen
 
   const [palette, setPalette] = useState(false)
   const ai = !!settings?.ai_configured

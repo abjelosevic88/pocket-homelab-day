@@ -151,6 +151,14 @@ Inside Docker, reach sibling containers by service name or `http://host.docker.i
 
 Dictation model, the writing language, tonight's question, the Sunday week story and whether your own words are sent are set in the UI.
 
+## Changes as they happen
+
+With Pocket Core, Day keeps one connection open to Core's event stream and listens to the apps it reads (`<app>.*` for every Pocket app source, the apps that feed one — Movement, Music, Audiobooks, Requests, Watch, Weather — and every app that brings its own day). When one of them says something happened for a person (a meal logged, a habit marked, money spent), Day pulls that source again for that person and that day a few seconds later (a burst is one pull), instead of waiting for the 30-minute refresh. The day is the one the event names (`date`, `day`, or a moment like `started_at`), else the day it happened; one that has not come yet refreshes today. If what Day stored now reads differently, the person's open tabs reload that day in place.
+
+- It needs the **Pocket Day → every app: `events:read`** link switched on in Pocket Core (one switch; each person can turn single apps off). Until then, and whenever Core or the stream is away, the 30-minute refresh carries on as before.
+- Strictly per person: Core sends only the events of people whose link lets Day read them; each must name one person (`user_email`, `owner_email` or `user`), and only that person's day is pulled, with their own sources. A tab hears only that one of its own days changed, never what the event said.
+- After a drop it connects again (waiting longer each time it fails) and goes on after the last event it saw, also across restarts. `/healthz` says `live_events`: `connected`, `waiting` or `off` (no Pocket Core).
+
 ## Instant money updates
 
 | Variable | Default | Notes |

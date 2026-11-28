@@ -16,7 +16,7 @@
 
 A self-hosted server already records your life in pieces: Dawarich has the route, Immich the photos, Maloja the songs, PinePods and Audiobookshelf what you listened to, Jellystat the episodes, Forgejo the commits, Nextcloud the tasks, Pocket Documents the letters, Pocket Money the receipts, the other Pocket apps the habits, books, trips and dinners. Nobody puts them on one page. Pocket Day does, and gives you one line a day to say what it meant.
 
-- **Today, filled in.** Every 30 minutes today and yesterday are pulled from every connected app. Open the page in the evening and the day is already there: kilometres and stops, a photo grid, the listening and watching, the check-in, the book you finished, what you cooked and spent, the weather where you were.
+- **Today, filled in.** Every 30 minutes today and yesterday are pulled from every connected app — and with Pocket Core, as soon as something happens in one of them, the day on screen updates by itself. Open the page in the evening and the day is already there: kilometres and stops, a photo grid, the listening and watching, the check-in, the book you finished, what you cooked and spent, the weather where you were.
 - **One line, then more if you like.** A highlight, a free text, a mood from 😖 to 😄 and tags. Autosaves while you type.
 - **Moments.** Short timestamped lines through the day — a win, a thank-you, an idea — from the page, a Siri Shortcut or Raycast.
 - **Keep what mattered.** Star a photo, a song, a place, a transaction or a book and it sits at the top of the day.

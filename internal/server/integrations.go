@@ -645,5 +645,5 @@ func (s *Server) coreConnected() bool {
 func (s *Server) coreStatus() map[string]any {
 	s.coreMu.Lock()
 	defer s.coreMu.Unlock()
-	return map[string]any{"configured": s.core.Configured(), "url": s.cfg.CoreURL, "registered": s.coreOK, "error": s.coreErr}
+	return map[string]any{"configured": s.core.Configured(), "url": s.cfg.CoreURL, "registered": s.coreOK, "error": s.coreErr, "live": s.liveStatus()}
 }
