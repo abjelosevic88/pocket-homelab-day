@@ -340,6 +340,7 @@ func (s *Server) Router() http.Handler {
 			r.Get("/export.md", s.handleExportMarkdown)
 			r.Post("/import", s.handleImportJSON)
 			r.Get(strings.TrimPrefix(core.PortablePath, "/api/v1"), portable.Handler())
+			r.Get(strings.TrimPrefix(core.RecordsPath, "/api/v1"), s.recordsRoute().Handler())
 		})
 	})
 
@@ -501,6 +502,8 @@ func (s *Server) registerWithCore(ctx context.Context) error {
 		Services: serviceUses(),
 		// Pocket Move: the journal out and in (links.go); Register adds move:export / move:import.
 		Portable: portable,
+		// Pocket Insights: the listed fields of the journal (records.go).
+		Offers: []core.Offer{records.Offer()},
 	}
 	if s.cfg.BaseURL != "" {
 		// ask Core for a relying-party client so "Sign in with Pocket Core" needs no configuration

@@ -29,9 +29,10 @@ var portable = &core.Portable{
 var errLinkScope = errors.New("outside the link's scope")
 
 // linkAllows reports whether a pcx_ link token with these scopes may make
-// this request. Day offers nothing but Pocket Move's routes.
+// this request. Day offers nothing but Pocket Move's routes and the listed
+// fields of its journal (pocket:records, records.go).
 func linkAllows(scopes []string, r *http.Request) bool {
-	return portable.LinkAllows(scopes, r)
+	return portable.LinkAllows(scopes, r) || records.LinkAllows(scopes, r)
 }
 
 // linkUser validates a pcx_ token and maps it to the person it acts for.
