@@ -551,3 +551,8 @@ a.status-pill:hover { background: var(--surface-3); color: var(--text); }
   .ht-row { grid-template-columns: minmax(0, 1fr) 40px 48px; row-gap: 3px; }
   .ht-strip { grid-column: 1 / -1; grid-row: 2; }
 }
+
+/* moving between days: the old day fades back while the next loads, then the next one fades in */
+.day-body { animation: day-in .2s ease-out; }
+.day-body.stale { opacity: .45; transition: opacity .15s ease .1s; }
+@keyframes day-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }

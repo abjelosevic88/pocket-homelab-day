@@ -77,9 +77,13 @@ export default function Day() {
   }
 
   if (error) return <div className="callout danger"><Icon name="alert" size={15} /><span>{error}</span></div>
-  // useAsync keeps the last day while the next one loads: never show (or let anyone edit) one day's entry under another date
-  if (!data || data.date !== date) return loading ? <Loading /> : null
-  const isToday = data.today
+  if (!data) return loading ? <Loading /> : null
+  // useAsync keeps the last day while the next one loads: the title moves at once, the old day stays below, faded and
+  // untouchable, and everything in it keeps its own date (never one day's entry under another date)
+  const shown = data.date
+  const stale = shown !== date
+  const isToday = date === today
+  const shownToday = data.today
   const first = (user?.name || '').split(' ')[0]
   const hour = new Date().getHours()
   const greet = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening'
@@ -100,26 +104,27 @@ export default function Day() {
             <div className="sub row wrap" style={{ gap: 8 }}>
               <span>{isToday ? `${weekday(date, true)}, ${fmtDate(date)}` : fmtDate(date)}</span>
               {!isToday && <Link className="status-pill accent" to="/"><Icon name="today" size={13} />Today</Link>}
-              <WeatherChip fact={data.facts.weather} />
-              {trip?.trips?.[0] && <span className="status-pill"><Icon name="plane" size={13} />{trip.trips[0].name} · day {trip.trips[0].day_no}/{trip.trips[0].days}</span>}
-              {data.streak > 0 && isToday && <span className="status-pill" title="Days in a row with an entry"><Icon name="flame" size={13} />{data.streak} day streak</span>}
+              {!stale && <WeatherChip fact={data.facts.weather} />}
+              {!stale && trip?.trips?.[0] && <span className="status-pill"><Icon name="plane" size={13} />{trip.trips[0].name} · day {trip.trips[0].day_no}/{trip.trips[0].days}</span>}
+              {!stale && data.streak > 0 && isToday && <span className="status-pill" title="Days in a row with an entry"><Icon name="flame" size={13} />{data.streak} day streak</span>}
             </div>
           </div>
           {date < today ? <Link className="btn ghost icon-only" to={`/day/${addDays(date, 1)}`} title="Next day (→)" aria-label="Next day"><Icon name="chevron-right" size={20} /></Link> : <span className="btn ghost icon-only" style={{ visibility: 'hidden' }} aria-hidden="true" />}
         </div>
         <div className="actions row">
           <input type="date" className="date-jump" value={date} max={today} onChange={e => e.target.value && navigate(`/day/${e.target.value}`)} aria-label="Jump to a date" />
-          {data.sources.length > 0 && <button type="button" className="btn" onClick={refresh} disabled={refreshing || data.future} title="Pull the day again from every connected app"><Icon name="refresh" size={15} className={refreshing ? 'spin' : ''} />{refreshing ? 'Pulling…' : 'Pull again'}</button>}
+          {data.sources.length > 0 && <button type="button" className="btn" onClick={refresh} disabled={refreshing || stale || data.future} title="Pull the day again from every connected app"><Icon name="refresh" size={15} className={refreshing ? 'spin' : ''} />{refreshing ? 'Pulling…' : 'Pull again'}</button>}
         </div>
       </div>
 
+      <div key={shown} className={`day-body${stale ? ' stale' : ''}`} inert={stale} aria-busy={stale}>
       {!data.future && <Glance facts={data.facts} unit={unit} />}
 
       {data.future ? <Card><p className="muted" style={{ margin: 0 }}>That day has not happened yet.</p></Card> : (
         <div className="day-grid">
           <div className="day-main">
-            <EntryEditor key={date} date={date} entry={data.entry} isToday={isToday} prompt={isToday ? data.prompt : 'What happened on this day?'} onSaved={e => setData(d => d && d.date === date ? { ...d, entry: e } : d)} onDelete={() => setConfirmDel(true)} />
-            <Timeline date={date} facts={data.facts} moments={data.moments} isToday={isToday} unit={unit} onMoments={ms => setData(d => d ? { ...d, moments: ms } : d)} />
+            <EntryEditor date={shown} entry={data.entry} isToday={shownToday} prompt={shownToday ? data.prompt : 'What happened on this day?'} onSaved={e => setData(d => d && d.date === shown ? { ...d, entry: e } : d)} onDelete={() => setConfirmDel(true)} />
+            <Timeline date={shown} facts={data.facts} moments={data.moments} isToday={shownToday} unit={unit} onMoments={ms => setData(d => d ? { ...d, moments: ms } : d)} />
             {data.pins.length > 0 && <Card title={<><Icon name="star" size={16} />Kept from this day</>} className="mb">
               <div className="pins">{data.pins.map(p => <div key={p.id} className="pin">{p.image ? <img src={p.image} alt="" /> : <span className="pin-ico"><SourceIcon source={p.source} size={34} /></span>}<div className="grow"><b>{p.title}</b>{p.subtitle && <div className="muted small">{p.subtitle}</div>}</div><button type="button" className="btn ghost icon-only sm" onClick={() => onUnpin(p.id)} title="Unpin" aria-label="Unpin"><Icon name="x" size={15} /></button></div>)}</div>
             </Card>}
@@ -133,11 +138,12 @@ export default function Day() {
           </div>
           <div className="day-side">
             {data.sources.length === 0 && cards.length === 0 && <Card title={<><Icon name="layers" size={16} />Nothing connected yet</>}><p className="muted" style={{ margin: 0 }}>Connect Dawarich, Immich, Maloja, Jellystat, Pocket Money and the other Pocket apps under <Link to="/settings/sources">Settings → Sources</Link>, and every day fills itself in.</p></Card>}
-            {cards.map(s => <div key={s} id={`src-${s}`}><FactCard source={s} fact={data.facts[s]} link={data.links[s]} unit={unit} pins={data.pins} onPin={onPin} onUnpin={onUnpin} date={date} /></div>)}
+            {cards.map(s => <div key={s} id={`src-${s}`}><FactCard source={s} fact={data.facts[s]} link={data.links[s]} unit={unit} pins={data.pins} onPin={onPin} onUnpin={onUnpin} date={shown} /></div>)}
             {quiet.length > 0 && <p className="quiet-sources">Nothing from {quiet.map(q => sourceLabel(q).toLowerCase()).join(', ')}{data.facts[quiet[0]]?.error ? '' : ' on this day'}.</p>}
           </div>
         </div>
       )}
+      </div>
       {confirmDel && <Confirm title="Remove this day's entry?" message="The words, mood and tags go; moments and pins stay." onCancel={() => setConfirmDel(false)} onConfirm={deleteEntry} />}
     </>
   )
