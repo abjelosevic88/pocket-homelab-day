@@ -76,9 +76,9 @@ export default function Day() {
     try { await api.del(`${V1}/days/${date}`); toast('Entry removed'); reload() } catch (e) { toast((e as Error).message, 'err') }
   }
 
-  if (loading && !data) return <Loading />
   if (error) return <div className="callout danger"><Icon name="alert" size={15} /><span>{error}</span></div>
-  if (!data) return null
+  // useAsync keeps the last day while the next one loads: never show (or let anyone edit) one day's entry under another date
+  if (!data || data.date !== date) return loading ? <Loading /> : null
   const isToday = data.today
   const first = (user?.name || '').split(' ')[0]
   const hour = new Date().getHours()
@@ -118,7 +118,7 @@ export default function Day() {
       {data.future ? <Card><p className="muted" style={{ margin: 0 }}>That day has not happened yet.</p></Card> : (
         <div className="day-grid">
           <div className="day-main">
-            <EntryEditor date={date} entry={data.entry} isToday={isToday} prompt={isToday ? data.prompt : 'What happened on this day?'} onSaved={e => setData(d => d ? { ...d, entry: e } : d)} onDelete={() => setConfirmDel(true)} />
+            <EntryEditor key={date} date={date} entry={data.entry} isToday={isToday} prompt={isToday ? data.prompt : 'What happened on this day?'} onSaved={e => setData(d => d && d.date === date ? { ...d, entry: e } : d)} onDelete={() => setConfirmDel(true)} />
             <Timeline date={date} facts={data.facts} moments={data.moments} isToday={isToday} unit={unit} onMoments={ms => setData(d => d ? { ...d, moments: ms } : d)} />
             {data.pins.length > 0 && <Card title={<><Icon name="star" size={16} />Kept from this day</>} className="mb">
               <div className="pins">{data.pins.map(p => <div key={p.id} className="pin">{p.image ? <img src={p.image} alt="" /> : <span className="pin-ico"><SourceIcon source={p.source} size={34} /></span>}<div className="grow"><b>{p.title}</b>{p.subtitle && <div className="muted small">{p.subtitle}</div>}</div><button type="button" className="btn ghost icon-only sm" onClick={() => onUnpin(p.id)} title="Unpin" aria-label="Unpin"><Icon name="x" size={15} /></button></div>)}</div>
@@ -159,7 +159,6 @@ function EntryEditor({ date, entry, prompt, isToday, onSaved, onDelete }: { date
   const timer = useRef<number | null>(null)
   const latest = useRef(f)
   latest.current = f
-  useEffect(() => { setF({ highlight: entry?.highlight || '', text: entry?.text || '', mood: entry?.mood || 0, tags: entry?.tags || '', pinned: entry?.pinned || false }); setState('idle'); setDraft(null); setSugg(null); setQuestion('') }, [date]) // eslint-disable-line react-hooks/exhaustive-deps
   const loadQuestion = useCallback((refresh = false) => {
     if (!aiOn || !settings?.ai_question) return
     api.get<{ question: string }>(`${V1}/ai/days/${date}/question${refresh ? '?refresh=1' : ''}`).then(r => setQuestion(r.question)).catch(() => {})
@@ -179,7 +178,10 @@ function EntryEditor({ date, entry, prompt, isToday, onSaved, onDelete }: { date
     if (timer.current) window.clearTimeout(timer.current)
     timer.current = window.setTimeout(save, 900)
   }
-  useEffect(() => () => { if (timer.current) window.clearTimeout(timer.current) }, [])
+  // the editor is keyed by date: leaving the day with words still waiting to save saves them to that day, not the next
+  const saveRef = useRef(save)
+  saveRef.current = save
+  useEffect(() => () => { if (timer.current) { window.clearTimeout(timer.current); timer.current = null; void saveRef.current() } }, [])
   const run = async (what: 'draft' | 'suggest') => {
     setBusy(what)
     try {
