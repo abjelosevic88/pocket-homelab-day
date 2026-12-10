@@ -649,7 +649,7 @@ const FEATURE_LABEL: Record<string, string> = { draft: 'Draft my day', question:
 function KeyNote({ url }: { url?: string }) {
   return (
     <div className="callout info"><Icon name="info" size={15} /><span>
-      The evening question in your notification and the Sunday story are made automatically, so they need an Anthropic API key in Pocket AI.{' '}
+      The evening question in your notification and the Sunday story are made automatically, so they need an API key (Anthropic, OpenAI or Google) in Pocket AI.{' '}
       {url ? <a href={url} target="_blank" rel="noreferrer">Set it up →</a> : 'Set it up in Pocket AI → Settings → App defaults.'}
       {' '}Until then the evening notification comes with your usual question, and the question on the day page still works.
     </span></div>
