@@ -318,6 +318,7 @@ func (s *Server) Router() http.Handler {
 			r.Get("/facts/status", s.handleFactsStatus)
 			r.Post("/integrations/test", s.handleIntegrationTest)
 			r.Get("/ai/models", s.handleInferenceModels)
+			r.Get("/ai/key", s.handleAIKey)
 			r.Get("/geo/search", s.handleGeocode)
 			r.Post("/notify/test", s.handleNotifyTest)
 			r.Post("/notify/run", s.handleNotifyRun)

@@ -81,7 +81,7 @@ func (s *Store) DeleteUser(ctx context.Context, id int64) error {
 	if n, _ := res.RowsAffected(); n == 0 {
 		return ErrNotFound
 	}
-	for _, p := range []string{"aiq:%d:", "habits-skip:%d:", "notify:%d:"} {
+	for _, p := range []string{"aiq:%d:", "habits-skip:%d:", "notify:%d:", "aikey:%d:"} {
 		_ = s.CacheDelete(ctx, fmt.Sprintf(p, id))
 	}
 	_, _ = s.DB.ExecContext(ctx, `DELETE FROM ai_usage WHERE user_id = ?`, id)

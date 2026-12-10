@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	core "github.com/abjelosevic88/pocket-homelab-core/sdk"
 	"github.com/abjelosevic88/pocket-homelab-day/internal/notify"
 	"github.com/abjelosevic88/pocket-homelab-day/internal/sources"
 	"github.com/abjelosevic88/pocket-homelab-day/internal/store"
@@ -68,8 +69,12 @@ func (s *Server) maybeNotify(ctx context.Context, u *store.User) {
 	if st.AIWeeklyStory && s.aiClient(ctx, u, st) != nil && now.Weekday() == time.Sunday && now.Hour() >= st.EveningHour {
 		if s.notifiedDay(ctx, u.ID, "weekly") != day {
 			s.markNotified(ctx, u.ID, "weekly", day)
-			if _, err := s.sendWeeklyStory(ctx, u); err != nil {
-				s.log.Warn("weekly story", "user", u.ID, "err", err)
+			if _, err := s.sendWeeklyStory(ctx, u, true); err != nil {
+				if _, ok := core.IsAPIKeyRequired(err); ok {
+					s.log.Info("weekly story skipped: needs an API key in Pocket AI", "user", u.ID)
+				} else {
+					s.log.Warn("weekly story", "user", u.ID, "err", err)
+				}
 			}
 		}
 	}
@@ -98,7 +103,10 @@ func (s *Server) maybeNotify(ctx context.Context, u *store.User) {
 }
 
 // sendEvening asks the person "how was today?" with their day's numbers.
-// Skipped (unless forced) when they already wrote something today.
+// Skipped (unless forced) when they already wrote something today. force =
+// the person pressed "send now"; otherwise it is the evening's own push, whose
+// AI question is background work: without an API key in Pocket AI the push
+// goes out with the plain prompt.
 func (s *Server) sendEvening(ctx context.Context, u *store.User, force bool) (int, error) {
 	st, _ := s.store.GetSettings(ctx, u.ID)
 	n := notify.New(st.NotifyURL, st.NotifyFormat)
@@ -118,8 +126,10 @@ func (s *Server) sendEvening(ctx context.Context, u *store.User, force bool) (in
 	}
 	question := st.Prompt
 	if st.AIQuestion && s.aiClient(ctx, u, st) != nil {
-		if q, err := s.aiQuestion(ctx, u, today, true); err == nil && q != "" {
+		if q, err := s.aiQuestion(ctx, u, today, true, !force); err == nil && q != "" {
 			question = q
+		} else if _, ok := core.IsAPIKeyRequired(err); ok {
+			s.log.Info("evening push without the AI question: needs an API key in Pocket AI", "user", u.ID)
 		} else if err != nil {
 			s.log.Warn("ai question for the evening push", "err", err)
 		}
@@ -228,7 +238,7 @@ func (s *Server) handleNotifyRun(w http.ResponseWriter, r *http.Request) {
 	case "morning":
 		sent, err = s.sendMorning(r.Context(), u, true)
 	case "weekly":
-		sent, err = s.sendWeeklyStory(r.Context(), u)
+		sent, err = s.sendWeeklyStory(r.Context(), u, false)
 	default:
 		sent, err = s.sendEvening(r.Context(), u, true)
 	}
@@ -280,15 +290,16 @@ func (s *Server) handleHome(w http.ResponseWriter, r *http.Request) {
 var _ = json.Marshal
 
 // sendWeeklyStory writes this week's story for one person and pushes it to
-// their own notification route.
-func (s *Server) sendWeeklyStory(ctx context.Context, u *store.User) (int, error) {
+// their own notification route. background: the Sunday push (not "send now");
+// without an API key in Pocket AI there is no story and nothing is sent.
+func (s *Server) sendWeeklyStory(ctx context.Context, u *store.User, background bool) (int, error) {
 	st, _ := s.store.GetSettings(ctx, u.ID)
 	n := notify.New(st.NotifyURL, st.NotifyFormat)
 	if !n.Configured() {
 		return 0, fmt.Errorf("notifications are not configured")
 	}
 	week := currentWeek(store.Today())
-	story, err := s.makeStory(ctx, u, "week", week)
+	story, err := s.makeStory(ctx, u, "week", week, background)
 	if err != nil {
 		return 0, err
 	}

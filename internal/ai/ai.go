@@ -46,6 +46,19 @@ func New(baseURL, key, model, transcribe string) *Client {
 	return &Client{BaseURL: strings.TrimRight(baseURL, "/"), Key: key, Model: model, TranscribeModel: transcribe, HTTP: &http.Client{Timeout: 150 * time.Second}}
 }
 
+// Background returns a copy for work the app does by itself (the evening
+// push's question, the Sunday story). Through Pocket AI such requests run only
+// on the person's Anthropic API key; without one Complete returns an error for
+// which core.IsAPIKeyRequired is true. The direct OpenAI path is unchanged.
+func (c *Client) Background() *Client {
+	if c == nil {
+		return nil
+	}
+	copy := *c
+	copy.Pocket = c.Pocket.Background()
+	return &copy
+}
+
 // Configured reports whether a key is set.
 func (c *Client) Configured() bool { return c != nil && (c.Pocket != nil || c.Key != "") }
 

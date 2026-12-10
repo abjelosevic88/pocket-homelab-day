@@ -643,11 +643,25 @@ function Notify() {
 const AI_MODELS = ['gpt-5.4-mini', 'gpt-5.4', 'gpt-5.4-nano', 'gpt-5.5', 'gpt-4.1-mini', 'gpt-4o-mini']
 const FEATURE_LABEL: Record<string, string> = { draft: 'Draft my day', question: "Tonight's question", suggest: 'Suggest highlight & tags', dictation: 'Dictation', 'story-week': 'Week stories', 'story-month': 'Month stories', 'story-year': 'Year stories', ask: 'Ask (answers)', 'ask-plan': 'Ask (planning)' }
 
+// KeyNote: Pocket AI does the app's own work (the evening push's question,
+// the Sunday story) only on the person's Anthropic API key; what they ask for
+// on the day page works without one.
+function KeyNote({ url }: { url?: string }) {
+  return (
+    <div className="callout info"><Icon name="info" size={15} /><span>
+      The evening question in your notification and the Sunday story are made automatically, so they need an Anthropic API key in Pocket AI.{' '}
+      {url ? <a href={url} target="_blank" rel="noreferrer">Set it up →</a> : 'Set it up in Pocket AI → Settings → App defaults.'}
+      {' '}Until then the evening notification comes with your usual question, and the question on the day page still works.
+    </span></div>
+  )
+}
+
 function AISettings() {
   const [showDictation, setShowDictation] = useState(false)
   const { f, setF, save, busy } = useSettingsForm()
   const [test, setTest] = useState('')
   const { data: usage } = useAsync(() => api.get<{ last_30_days: UsageRow[]; all_time: UsageRow[] }>(`${V1}/ai/usage`), [])
+  const { data: key } = useAsync(() => api.get<{ pocket: boolean; api_key?: boolean; setup_url?: string }>(`${V1}/ai/key`), [])
   if (!f) return <Loading />
   const run = async () => {
     setTest('testing…')
@@ -703,6 +717,7 @@ function AISettings() {
       <Section title="Options" sub={<>What leaves the server: for the days a feature needs, a plain-text summary — places and stops, photo places and times, artists, shows, purchases, habits, workouts, meals, blog posts, which chats (never the messages), who answered your forms (each answer’s first line), what happened to your deals (never their notes), your games and results, the rows of your tables dated that day (their names), the rent in and repairs of your rentals, your outings outdoors (where, how far, with whom, when you will be back), your bookings (when, for what and with whom — never what they wrote or their contact details), books, dishes, weather, moods and tags, and your words when the last option is on. Never photos; while dictating, audio goes to Pocket Voice on your server, or to your OpenAI endpoint when Pocket Voice does not write it out. Text goes to the selected AI provider.</>}>
         <SettingRow title="Tonight's question" help="On the day page and in the evening push."><Switch checked={f.ai_question} onChange={v => setF({ ...f, ai_question: v })} label="Tonight's question" /></SettingRow>
         <SettingRow title="Week story on Sunday" help="Written at the evening hour every Sunday and pushed."><Switch checked={f.ai_weekly_story} onChange={v => setF({ ...f, ai_weekly_story: v })} label="Week story on Sunday" /></SettingRow>
+        {key?.pocket && key.api_key === false && (f.ai_question || f.ai_weekly_story) && <KeyNote url={key.setup_url} />}
         <SettingRow title="Send what I wrote" help="Highlights, text and moments, not only the app data."><Switch checked={f.ai_send_text} onChange={v => setF({ ...f, ai_send_text: v })} label="Send what I wrote" /></SettingRow>
       </Section>
       <div className="row"><button type="button" className="btn primary" onClick={() => save()} disabled={busy}>Save changes</button></div>

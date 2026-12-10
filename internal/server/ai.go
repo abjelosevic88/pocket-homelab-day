@@ -91,12 +91,16 @@ Reply as JSON: {"highlight": "...", "text": "..."}`
 // ---- tonight's question ----
 
 // aiQuestion returns a question about the day, cached for three hours on
-// today and for good on older days.
-func (s *Server) aiQuestion(ctx context.Context, u *store.User, date string, force bool) (string, error) {
+// today and for good on older days. background: asked by the app itself for
+// the evening push, not by the person's day page (see keyNeeded).
+func (s *Server) aiQuestion(ctx context.Context, u *store.User, date string, force, background bool) (string, error) {
 	st, _ := s.store.GetSettings(ctx, u.ID)
 	c := s.aiClient(ctx, u, st)
 	if c == nil {
 		return "", errors.New("AI is not configured")
+	}
+	if background {
+		c = c.Background()
 	}
 	key := fmt.Sprintf("aiq:%d:%s", u.ID, date)
 	if !force {
@@ -120,7 +124,13 @@ Task: ask ONE question that would help the person write about this day. Pick exa
 	q, usage, err := c.Complete(ctx, sys, brief, false)
 	s.logUsage(ctx, u.ID, "question", usage)
 	if err != nil {
+		if background {
+			s.keyNeeded(ctx, u.ID, err)
+		}
 		return "", err
+	}
+	if background {
+		s.keyWorked(ctx, u.ID, c)
 	}
 	q = strings.Trim(strings.TrimSpace(q), `"“”`)
 	_ = s.store.CachePut(ctx, key, q)
@@ -136,7 +146,7 @@ func (s *Server) handleAIQuestion(w http.ResponseWriter, r *http.Request) {
 	if _, _, ok := s.aiOrFail(w, r); !ok {
 		return
 	}
-	q, err := s.aiQuestion(r.Context(), userFrom(r.Context()), date, queryBool(r, "refresh"))
+	q, err := s.aiQuestion(r.Context(), userFrom(r.Context()), date, queryBool(r, "refresh"), false)
 	if err != nil {
 		writeErr(w, http.StatusBadGateway, err.Error())
 		return
@@ -344,7 +354,7 @@ func (s *Server) handleMakeStory(w http.ResponseWriter, r *http.Request) {
 	if _, _, ok := s.aiOrFail(w, r); !ok {
 		return
 	}
-	story, err := s.makeStory(r.Context(), userFrom(r.Context()), chiParam(r, "kind"), chiParam(r, "period"))
+	story, err := s.makeStory(r.Context(), userFrom(r.Context()), chiParam(r, "kind"), chiParam(r, "period"), false)
 	if err != nil {
 		writeErr(w, http.StatusBadGateway, err.Error())
 		return
@@ -353,7 +363,8 @@ func (s *Server) handleMakeStory(w http.ResponseWriter, r *http.Request) {
 }
 
 // makeStory writes (and stores) the story of a week, a month or a year.
-func (s *Server) makeStory(ctx context.Context, u *store.User, kind, period string) (*store.Story, error) {
+// background: the Sunday push writes it, not the person (see keyNeeded).
+func (s *Server) makeStory(ctx context.Context, u *store.User, kind, period string, background bool) (*store.Story, error) {
 	from, to, label, err := periodRange(kind, period)
 	if err != nil {
 		return nil, err
@@ -362,6 +373,9 @@ func (s *Server) makeStory(ctx context.Context, u *store.User, kind, period stri
 	c := s.aiClient(ctx, u, st)
 	if c == nil {
 		return nil, errors.New("AI is not configured")
+	}
+	if background {
+		c = c.Background()
 	}
 	today := store.Today()
 	if from > today {
@@ -442,7 +456,13 @@ Reply as JSON: {"title": "...", "text": "..."}`
 	usage, err := c.JSON(ctx, sys, material.String(), &out)
 	s.logUsage(ctx, u.ID, "story-"+kind, usage)
 	if err != nil {
+		if background {
+			s.keyNeeded(ctx, u.ID, err)
+		}
 		return nil, err
+	}
+	if background {
+		s.keyWorked(ctx, u.ID, c)
 	}
 	story := &store.Story{UserID: u.ID, Kind: kind, Period: period, Title: strings.TrimSpace(out.Title), Text: strings.TrimSpace(out.Text), Model: usage.Model}
 	if err := s.store.PutStory(ctx, story, func(tx *sql.Tx) error {
